@@ -10,11 +10,11 @@ FileText,
 FolderOpen,
 GraduationCap,
 List,
+ListChecks,
 ListMusic,
 Music4,
 Palmtree,
 PartyPopper,
-Pencil,
 Plus,
 Printer,
 RotateCcw,
@@ -582,7 +582,9 @@ const labelClass = "block text-sm font-medium text-[var(--text)] mb-1";
 export function App() {
   const queryClient = useQueryClient();
   const state = useQuery({ queryKey: ["state"], queryFn: () => api.getState({}) });
-  const [tab, setTab] = useState<"cronograma" | "grade" | "salvos">("cronograma");
+  const [tab, setTab] = useState<"cronograma" | "cadastros" | "grade" | "salvos">(
+    "cronograma",
+  );
   const [config, setConfig] = useState<Config>(() => exampleConfig());
   const [isExample, setIsExample] = useState(true);
   const [loadedId, setLoadedId] = useState<number | null>(null);
@@ -608,7 +610,7 @@ export function App() {
   const [confirmRestore, setConfirmRestore] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   // Prévia do PDF gerado, apresentada na tela cheia, página a página,
-  // só com Fechar.
+  // só com Fechar — sem baixar nem compartilhar (pedido do Kauan).
   const [pdfPreview, setPdfPreview] = useState<{
     url: string;
     filename: string;
@@ -778,6 +780,17 @@ export function App() {
     setNotice(`Cronograma "${found.name}" aberto.`);
   }
 
+  function goToCadastros(sectionId?: string) {
+    setTab("cadastros");
+    if (sectionId) {
+      setTimeout(() => {
+        document
+          .getElementById(sectionId)
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 60);
+    }
+  }
+
   function applyAdjust(lessonKey: string) {
     if (!adjustDate) return;
     const overrides = config.overrides.filter((o) => o.key !== lessonKey);
@@ -892,15 +905,16 @@ export function App() {
             Cronograma de aulas
           </h1>
           <p className="mt-1 text-sm text-[var(--dim)]">
-            Data inicial, dia de aula, ensaios, férias e feriados — o
-            cronograma sai pronto abaixo.
+            Turma, período e data inicial aqui — ensaios, feriados e férias
+            ficam na aba Cadastros. O cronograma sai pronto abaixo.
           </p>
         </header>
 
-        <nav aria-label="Seções" className="no-print mb-5 flex gap-2">
+        <nav aria-label="Seções" className="no-print mb-5 grid grid-cols-4 gap-2 sm:flex">
           {(
             [
               ["cronograma", "Cronograma", CalendarDays],
+              ["cadastros", "Cadastros", ListChecks],
               ["grade", "Grade", ListMusic],
               ["salvos", `Salvos${schedules.length ? ` (${schedules.length})` : ""}`, FolderOpen],
             ] as const
@@ -910,7 +924,7 @@ export function App() {
               type="button"
               aria-pressed={tab === key}
               onClick={() => (key === "grade" ? openGradeTab() : setTab(key))}
-              className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold sm:flex-none sm:px-5 ${
+              className={`flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 text-xs font-semibold sm:flex-none sm:flex-row sm:gap-2 sm:px-5 sm:text-sm ${
                 tab === key
                   ? "bg-[var(--accent)] text-[var(--on-accent)]"
                   : "bg-[var(--surface)] text-[var(--text)] border border-[var(--border)]"
@@ -961,51 +975,10 @@ export function App() {
                     id="turma"
                     className={inputClass}
                     placeholder="Ex.: Turma 2027 — Itápolis"
-                    maxLength={80}
                     value={config.turma}
                     onChange={(e) => patchConfig({ turma: e.target.value })}
                   />
                 </div>
-
-                <div className="grid grid-cols-[1fr_92px] gap-3">
-                  <div>
-                    <label htmlFor="cidade" className={labelClass}>
-                      Cidade
-                    </label>
-                    <input
-                      id="cidade"
-                      className={inputClass}
-                      placeholder="Ex.: Itápolis"
-                      maxLength={80}
-                      value={config.city ?? ""}
-                      onChange={(e) => patchConfig({ city: e.target.value })}
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="uf" className={labelClass}>
-                      UF
-                    </label>
-                    <select
-                      id="uf"
-                      className={inputClass}
-                      value={config.uf ?? ""}
-                      onChange={(e) => patchConfig({ uf: e.target.value })}
-                    >
-                      <option value="">—</option>
-                      {UFS.map((uf) => (
-                        <option key={uf} value={uf}>
-                          {uf}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-                <p className="-mt-2 text-xs text-[var(--dim)]" role="status">
-                  {holidayLoading
-                    ? "Buscando os feriados da cidade…"
-                    : holidayStatus ||
-                      "Com cidade e UF, os feriados entram automáticos."}
-                </p>
 
                 <div>
                   <label htmlFor="periodo" className={labelClass}>
@@ -1075,51 +1048,53 @@ export function App() {
                   inicial, fora de férias e feriados.
                 </p>
 
-                <div className="rounded-xl border border-[var(--border)] p-3">
-                  <label className="flex min-h-11 cursor-pointer items-center gap-3 font-medium">
-                    <input
-                      type="checkbox"
-                      className="h-5 w-5 accent-[var(--accent)]"
-                      checked={config.rehearsalEnabled}
-                      onChange={(e) => patchConfig({ rehearsalEnabled: e.target.checked })}
-                    />
-                    <Music4 size={18} aria-hidden />
-                    Ensaios
-                  </label>
-                  {config.rehearsalEnabled && (
-                    <RehearsalsEditor
-                      rules={rehearsalRulesOf(config)}
-                      onChange={(rehearsals) =>
-                        patchConfig({
-                          rehearsals,
-                          rehearsalWeekday:
-                            rehearsals[0]?.weekday ?? config.rehearsalWeekday,
-                        })
-                      }
-                    />
-                  )}
+                <div className="rounded-xl bg-[var(--accent-soft)] p-3">
+                  <p className="flex items-center gap-2 text-sm font-semibold">
+                    <ListChecks size={17} aria-hidden />
+                    Cadastros deste cronograma
+                  </p>
+                  <div className="mt-2 grid grid-cols-3 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => goToCadastros("cadastro-ensaios")}
+                      className="min-h-11 rounded-lg bg-[var(--surface)] px-2 py-2 text-center text-sm font-medium"
+                    >
+                      <Music4 size={16} aria-hidden className="mx-auto mb-0.5" />
+                      Ensaios
+                      <span className="block text-xs font-normal text-[var(--dim)]">
+                        {config.rehearsalEnabled
+                          ? `${rehearsalRulesOf(config).length} cadastrado${rehearsalRulesOf(config).length === 1 ? "" : "s"}`
+                          : "desligado"}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => goToCadastros("cadastro-feriados")}
+                      className="min-h-11 rounded-lg bg-[var(--surface)] px-2 py-2 text-center text-sm font-medium"
+                    >
+                      <PartyPopper size={16} aria-hidden className="mx-auto mb-0.5" />
+                      Feriados
+                      <span className="block text-xs font-normal text-[var(--dim)]">
+                        {config.holidays.length} cadastrado{config.holidays.length === 1 ? "" : "s"}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => goToCadastros("cadastro-ferias")}
+                      className="min-h-11 rounded-lg bg-[var(--surface)] px-2 py-2 text-center text-sm font-medium"
+                    >
+                      <Palmtree size={16} aria-hidden className="mx-auto mb-0.5" />
+                      Férias
+                      <span className="block text-xs font-normal text-[var(--dim)]">
+                        {config.breaks.length} cadastrada{config.breaks.length === 1 ? "" : "s"}
+                      </span>
+                    </button>
+                  </div>
+                  <p className="mt-2 text-xs text-[var(--dim)]">
+                    Toque num item para adicionar, remover ou ajustar na tela
+                    de Cadastros.
+                  </p>
                 </div>
-
-                <BreaksEditor
-                  breaks={config.breaks}
-                  onChange={(breaks) => patchConfig({ breaks })}
-                  defaultStart={config.startDate}
-                />
-                <HolidaysEditor
-                  holidays={config.holidays}
-                  onChange={(holidays, removedAuto) =>
-                    patchConfig({
-                      holidays,
-                      excludedHolidays: removedAuto
-                        ? [
-                            ...(config.excludedHolidays ?? []),
-                            holidayKey(removedAuto.name, removedAuto.date),
-                          ]
-                        : config.excludedHolidays,
-                    })
-                  }
-                  defaultDate={config.startDate}
-                />
               </div>
             </section>
 
@@ -1229,7 +1204,6 @@ export function App() {
                     aria-label="Nome para salvar o cronograma"
                     className={inputClass}
                     placeholder="Nome do cronograma"
-                    maxLength={100}
                     value={scheduleName}
                     onChange={(e) => setScheduleName(e.target.value)}
                   />
@@ -1512,6 +1486,183 @@ export function App() {
           </div>
         )}
 
+        {state.data && tab === "cadastros" && (
+          <div className="space-y-5">
+            <section aria-label="Cadastros do cronograma">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <h2
+                    className="text-2xl font-bold"
+                    style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
+                  >
+                    Cadastros
+                  </h2>
+                  <p className="mt-1 text-sm text-[var(--dim)]">
+                    Ensaios, feriados e férias do cronograma
+                    {scheduleName.trim() ? (
+                      <>
+                        {" "}
+                        <strong className="text-[var(--text)]">
+                          {scheduleName.trim()}
+                        </strong>
+                      </>
+                    ) : null}
+                    . Marque as linhas no grid e use Adicionar / Remover acima
+                    dele. As mudanças já valem no cronograma — toque em Salvar
+                    para guardar.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={saveSchedule.isPending || !scheduleName.trim()}
+                  onClick={() => saveSchedule.mutate(false)}
+                  className="flex min-h-11 items-center gap-2 rounded-xl bg-[var(--accent)] px-5 font-semibold text-[var(--on-accent)] disabled:opacity-50"
+                >
+                  <Save size={18} aria-hidden />
+                  {loadedId ? "Salvar alterações" : "Salvar cronograma"}
+                </button>
+              </div>
+              {isExample && (
+                <p className="mt-3 rounded-xl bg-[var(--accent-soft)] px-3 py-2 text-sm">
+                  <strong>Exemplo editável:</strong> os ensaios e as férias
+                  abaixo são de exemplo — troque pelos reais ou remova.
+                </p>
+              )}
+            </section>
+
+            <section
+              id="cadastro-ensaios"
+              aria-label="Cadastro de ensaios"
+              className="scroll-mt-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="flex items-center gap-2 text-lg font-bold">
+                  <Music4 size={20} aria-hidden />
+                  Ensaios
+                </h3>
+                <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium">
+                  <input
+                    type="checkbox"
+                    aria-label="Ensaios no cronograma"
+                    className="h-5 w-5 accent-[var(--accent)]"
+                    checked={config.rehearsalEnabled}
+                    onChange={(e) =>
+                      patchConfig({ rehearsalEnabled: e.target.checked })
+                    }
+                  />
+                  Ensaios no cronograma
+                </label>
+              </div>
+              <p className="mt-1 text-sm text-[var(--dim)]">
+                Uma linha por ensaio do mês — ex.: 1ª terça num local, 2ª terça
+                em outro. A 5ª só cai nos meses de 5 semanas.
+                {!config.rehearsalEnabled &&
+                  " Agora está desligado: os ensaios cadastrados não entram no cronograma."}
+              </p>
+              <RehearsalsEditor
+                rules={rehearsalRulesOf(config)}
+                onChange={(rehearsals) =>
+                  patchConfig({
+                    rehearsals,
+                    rehearsalWeekday:
+                      rehearsals[0]?.weekday ?? config.rehearsalWeekday,
+                  })
+                }
+              />
+            </section>
+
+            <section
+              id="cadastro-feriados"
+              aria-label="Cadastro de feriados"
+              className="scroll-mt-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5"
+            >
+              <h3 className="flex items-center gap-2 text-lg font-bold">
+                <PartyPopper size={20} aria-hidden />
+                Feriados
+              </h3>
+              <p className="mt-1 text-sm text-[var(--dim)]">
+                Sem aula nesses dias. Com cidade e UF, os feriados entram
+                automáticos no grid — remova os que não valem ou adicione os
+                da sua cidade.
+              </p>
+              <div className="mt-3 grid max-w-md grid-cols-[1fr_92px] gap-3">
+                <div>
+                  <label htmlFor="cidade" className={labelClass}>
+                    Cidade
+                  </label>
+                  <input
+                    id="cidade"
+                    className={inputClass}
+                    placeholder="Ex.: Itápolis"
+                    value={config.city ?? ""}
+                    onChange={(e) => patchConfig({ city: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="uf" className={labelClass}>
+                    UF
+                  </label>
+                  <select
+                    id="uf"
+                    className={inputClass}
+                    value={config.uf ?? ""}
+                    onChange={(e) => patchConfig({ uf: e.target.value })}
+                  >
+                    <option value="">—</option>
+                    {UFS.map((uf) => (
+                      <option key={uf} value={uf}>
+                        {uf}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <p className="mt-2 text-xs text-[var(--dim)]" role="status">
+                {holidayLoading
+                  ? "Buscando os feriados da cidade…"
+                  : holidayStatus ||
+                    "Com cidade e UF, os feriados entram automáticos."}
+              </p>
+              <HolidaysEditor
+                holidays={config.holidays}
+                onChange={(holidays, removedAutos) =>
+                  patchConfig({
+                    holidays,
+                    excludedHolidays:
+                      removedAutos.length > 0
+                        ? [
+                            ...(config.excludedHolidays ?? []),
+                            ...removedAutos.map((h) => holidayKey(h.name, h.date)),
+                          ]
+                        : config.excludedHolidays,
+                  })
+                }
+                defaultDate={config.startDate}
+              />
+            </section>
+
+            <section
+              id="cadastro-ferias"
+              aria-label="Cadastro de férias e pausas"
+              className="scroll-mt-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5"
+            >
+              <h3 className="flex items-center gap-2 text-lg font-bold">
+                <Palmtree size={20} aria-hidden />
+                Férias e pausas
+              </h3>
+              <p className="mt-1 text-sm text-[var(--dim)]">
+                Períodos sem aulas — as aulas pulam esses dias e continuam
+                depois.
+              </p>
+              <BreaksEditor
+                breaks={config.breaks}
+                onChange={(breaks) => patchConfig({ breaks })}
+                defaultStart={config.startDate}
+              />
+            </section>
+          </div>
+        )}
+
         {state.data && tab === "grade" && gradeDraft && (
           <section aria-label="Grade de assuntos editável">
             <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
@@ -1583,7 +1734,6 @@ export function App() {
                           aria-label={`Tópico da aula ${position + 1}`}
                           className={inputClass}
                           placeholder="Tópico (ex.: 2.1)"
-                          maxLength={120}
                           value={lesson.topic}
                           onChange={(e) => {
                             const next = [...gradeDraft];
@@ -1595,7 +1745,6 @@ export function App() {
                           aria-label={`Assunto da aula ${position + 1}`}
                           className={inputClass}
                           placeholder="Assunto da aula"
-                          maxLength={300}
                           value={lesson.subject}
                           onChange={(e) => {
                             const next = [...gradeDraft];
@@ -2032,6 +2181,71 @@ function TypeBadge({ type }: { type: EventRow["type"] }) {
   );
 }
 
+// ------------------------------------------------------------------ cadastros
+// Tela de Cadastros: cada cadastro é um grid simples — botões Adicionar /
+// Remover acima, linhas selecionáveis abaixo, edição direto na célula.
+
+const gridInputClass =
+  "min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-2 text-base text-[var(--text)] outline-none focus:border-[var(--accent)]";
+const gridLabelClass = "mb-1 block text-xs text-[var(--dim)]";
+
+function GridToolbar({
+  addLabel,
+  onAdd,
+  selectedCount,
+  onRemove,
+  hint,
+}: {
+  addLabel: string;
+  onAdd: () => void;
+  selectedCount: number;
+  onRemove: () => void;
+  hint: string;
+}) {
+  return (
+    <div className="sticky top-2 z-10 mt-4 flex flex-wrap items-center gap-2 rounded-xl bg-[var(--surface)] py-2">
+      <button
+        type="button"
+        onClick={onAdd}
+        className="flex min-h-11 items-center gap-2 rounded-lg bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
+      >
+        <Plus size={16} aria-hidden />
+        {addLabel}
+      </button>
+      <button
+        type="button"
+        onClick={onRemove}
+        disabled={selectedCount === 0}
+        className="flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border)] px-4 text-sm font-semibold text-[var(--danger)] disabled:opacity-40"
+      >
+        <Trash2 size={16} aria-hidden />
+        Remover{selectedCount > 0 ? ` (${selectedCount})` : ""}
+      </button>
+      <span className="text-xs text-[var(--dim)]">
+        {selectedCount > 0
+          ? `${selectedCount} linha${selectedCount === 1 ? "" : "s"} selecionada${selectedCount === 1 ? "" : "s"}`
+          : hint}
+      </span>
+    </div>
+  );
+}
+
+function useGridSelection(ids: string[]) {
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const valid = ids.filter((id) => selected.has(id));
+  const toggle = (id: string, checked: boolean) =>
+    setSelected((current) => {
+      const next = new Set(current);
+      if (checked) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  const toggleAll = (checked: boolean) =>
+    setSelected(checked ? new Set(ids) : new Set());
+  const clear = () => setSelected(new Set());
+  return { selected: new Set(valid), toggle, toggleAll, clear };
+}
+
 function RehearsalsEditor({
   rules,
   onChange,
@@ -2039,6 +2253,15 @@ function RehearsalsEditor({
   rules: RehearsalRule[];
   onChange: (rules: RehearsalRule[]) => void;
 }) {
+  const selection = useGridSelection(rules.map((r) => r.id));
+  const [newId, setNewId] = useState<string | null>(null);
+  useEffect(() => {
+    if (newId) {
+      document
+        .getElementById(`ensaio-local-${newId}`)
+        ?.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+  }, [newId]);
   const update = (id: string, patch: Partial<RehearsalRule>) =>
     onChange(rules.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   const singleWeekly =
@@ -2065,28 +2288,83 @@ function RehearsalsEditor({
       hasDuplicate = true;
     }
   }
+
+  function addRule() {
+    const last = rules[rules.length - 1];
+    const next: RehearsalRule =
+      last && last.occurrence >= 1 && last.occurrence < 5
+        ? {
+            id: uid(),
+            weekday: last.weekday,
+            occurrence: last.occurrence + 1,
+            place: "",
+            startTime: last.startTime ?? "",
+            endTime: last.endTime ?? "",
+            duringBreaks: ruleHappensDuringBreaks(last),
+          }
+        : {
+            id: uid(),
+            weekday: last?.weekday ?? 2,
+            occurrence: 1,
+            place: "",
+            startTime: last?.startTime ?? "",
+            endTime: last?.endTime ?? "",
+            duringBreaks: last ? ruleHappensDuringBreaks(last) : true,
+          };
+    setNewId(next.id);
+    onChange([...rules, next]);
+  }
+
   return (
-    <div className="mt-1">
-      <p className="text-xs text-[var(--dim)]">
-        Uma linha por ensaio do mês — ex.: 1ª terça num local, 2ª terça em
-        outro. A 5ª só cai nos meses de 5 semanas; “Último” cai todo mês
-        (ex.: último sábado do GEM — desmarque “acontece nas férias”).
-      </p>
-      <ul className="mt-3 space-y-3">
-        {rules.map((rule, i) => (
-          <li key={rule.id} className="rounded-lg bg-[var(--bg)] p-3">
-            <div className="grid grid-cols-[104px_1fr_auto] items-end gap-2">
-              <div>
-                <label
-                  htmlFor={`ensaio-ordem-${rule.id}`}
-                  className="mb-1 block text-xs text-[var(--dim)]"
-                >
+    <div>
+      <GridToolbar
+        addLabel="Adicionar ensaio"
+        onAdd={addRule}
+        selectedCount={selection.selected.size}
+        onRemove={() => {
+          onChange(rules.filter((r) => !selection.selected.has(r.id)));
+          selection.clear();
+        }}
+        hint={`${rules.length} ensaio${rules.length === 1 ? "" : "s"} no grid — marque para remover`}
+      />
+      <div className="mt-3 overflow-hidden rounded-xl border border-[var(--border)]">
+        <div className="flex items-center gap-2 border-b border-[var(--border)] bg-[var(--accent-soft)] px-2 py-2 text-xs font-semibold sm:px-3">
+          <input
+            type="checkbox"
+            aria-label="Selecionar todos os ensaios"
+            className="h-5 w-5 shrink-0 accent-[var(--accent)]"
+            checked={rules.length > 0 && selection.selected.size === rules.length}
+            onChange={(e) => selection.toggleAll(e.target.checked)}
+          />
+          <span>Ordem · Dia · Local · Horário</span>
+        </div>
+        <ul className="divide-y divide-[var(--border)]">
+          {rules.map((rule, i) => (
+            <li
+              key={rule.id}
+              className={`flex flex-wrap items-end gap-2 px-2 py-2 sm:px-3 ${
+                selection.selected.has(rule.id)
+                  ? "bg-[var(--accent-soft)]"
+                  : i % 2 === 1
+                    ? "bg-[var(--bg)]"
+                    : ""
+              }`}
+            >
+              <input
+                type="checkbox"
+                aria-label={`Selecionar ensaio ${i + 1} (${rehearsalRuleLabel(rule)})`}
+                className="mb-3 h-5 w-5 shrink-0 accent-[var(--accent)]"
+                checked={selection.selected.has(rule.id)}
+                onChange={(e) => selection.toggle(rule.id, e.target.checked)}
+              />
+              <div className="w-[92px] shrink-0">
+                <label htmlFor={`ensaio-ordem-${rule.id}`} className={gridLabelClass}>
                   Ordem
                 </label>
                 <select
                   id={`ensaio-ordem-${rule.id}`}
                   aria-label={`Ordem do ensaio ${i + 1} no mês`}
-                  className={inputClass}
+                  className={gridInputClass}
                   value={rule.occurrence}
                   onChange={(e) => update(rule.id, { occurrence: Number(e.target.value) })}
                 >
@@ -2099,17 +2377,14 @@ function RehearsalsEditor({
                   <option value={0}>Todas</option>
                 </select>
               </div>
-              <div>
-                <label
-                  htmlFor={`ensaio-dia-${rule.id}`}
-                  className="mb-1 block text-xs text-[var(--dim)]"
-                >
+              <div className="min-w-[150px] flex-1 lg:w-40 lg:flex-none">
+                <label htmlFor={`ensaio-dia-${rule.id}`} className={gridLabelClass}>
                   Dia
                 </label>
                 <select
                   id={`ensaio-dia-${rule.id}`}
                   aria-label={`Dia da semana do ensaio ${i + 1}`}
-                  className={inputClass}
+                  className={gridInputClass}
                   value={rule.weekday}
                   onChange={(e) => update(rule.id, { weekday: Number(e.target.value) })}
                 >
@@ -2120,84 +2395,65 @@ function RehearsalsEditor({
                   ))}
                 </select>
               </div>
-              <button
-                type="button"
-                aria-label={`Remover ensaio ${i + 1} (${rehearsalRuleLabel(rule)})`}
-                onClick={() => onChange(rules.filter((r) => r.id !== rule.id))}
-                className="flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--danger)]"
-              >
-                <Trash2 size={16} aria-hidden />
-              </button>
-            </div>
-            <div className="mt-2">
-              <label
-                htmlFor={`ensaio-local-${rule.id}`}
-                className="mb-1 block text-xs text-[var(--dim)]"
-              >
-                Local
-              </label>
-              <input
-                id={`ensaio-local-${rule.id}`}
-                aria-label={`Local do ensaio ${i + 1} (${rehearsalRuleLabel(rule)})`}
-                className={inputClass}
-                placeholder="Local do ensaio"
-                maxLength={80}
-                value={rule.place}
-                onChange={(e) => update(rule.id, { place: e.target.value })}
-              />
-            </div>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              <div>
-                <label
-                  htmlFor={`ensaio-inicio-${rule.id}`}
-                  className="mb-1 block text-xs text-[var(--dim)]"
-                >
-                  Horário — início
+              <div className="w-full min-w-[160px] lg:w-auto lg:flex-1">
+                <label htmlFor={`ensaio-local-${rule.id}`} className={gridLabelClass}>
+                  Local
+                </label>
+                <input
+                  id={`ensaio-local-${rule.id}`}
+                  aria-label={`Local do ensaio ${i + 1} (${rehearsalRuleLabel(rule)})`}
+                  className={gridInputClass}
+                  placeholder="Local do ensaio"
+                  autoFocus={rule.id === newId}
+                  value={rule.place}
+                  onChange={(e) => update(rule.id, { place: e.target.value })}
+                />
+              </div>
+              <div className="w-[calc(50%-4px)] sm:w-28">
+                <label htmlFor={`ensaio-inicio-${rule.id}`} className={gridLabelClass}>
+                  Início
                 </label>
                 <input
                   id={`ensaio-inicio-${rule.id}`}
                   type="time"
                   aria-label={`Horário de início do ensaio ${i + 1} (${rehearsalRuleLabel(rule)})`}
-                  className={inputClass}
+                  className={gridInputClass}
                   value={rule.startTime ?? ""}
                   onChange={(e) => update(rule.id, { startTime: e.target.value })}
                 />
               </div>
-              <div>
-                <label
-                  htmlFor={`ensaio-fim-${rule.id}`}
-                  className="mb-1 block text-xs text-[var(--dim)]"
-                >
-                  Horário — fim
+              <div className="w-[calc(50%-4px)] sm:w-28">
+                <label htmlFor={`ensaio-fim-${rule.id}`} className={gridLabelClass}>
+                  Fim
                 </label>
                 <input
                   id={`ensaio-fim-${rule.id}`}
                   type="time"
                   aria-label={`Horário de fim do ensaio ${i + 1} (${rehearsalRuleLabel(rule)})`}
-                  className={inputClass}
+                  className={gridInputClass}
                   value={rule.endTime ?? ""}
                   onChange={(e) => update(rule.id, { endTime: e.target.value })}
                 />
               </div>
-            </div>
-            <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                className="h-5 w-5 shrink-0 accent-[var(--accent)]"
-                aria-label={`Ensaio ${i + 1} (${rehearsalRuleLabel(rule)}) acontece nas férias e feriados`}
-                checked={ruleHappensDuringBreaks(rule)}
-                onChange={(e) => update(rule.id, { duringBreaks: e.target.checked })}
-              />
-              <span>Acontece nas férias e feriados</span>
-            </label>
-          </li>
-        ))}
-      </ul>
-      {rules.length === 0 && (
-        <p className="mt-3 text-sm text-[var(--dim)]">
-          Nenhum ensaio cadastrado.
-        </p>
-      )}
+              <label className="flex min-h-11 min-w-[180px] flex-1 cursor-pointer items-center gap-2 text-sm lg:w-44 lg:flex-none">
+                <input
+                  type="checkbox"
+                  className="h-5 w-5 shrink-0 accent-[var(--accent)]"
+                  aria-label={`Ensaio ${i + 1} (${rehearsalRuleLabel(rule)}) acontece nas férias e feriados`}
+                  checked={ruleHappensDuringBreaks(rule)}
+                  onChange={(e) => update(rule.id, { duringBreaks: e.target.checked })}
+                />
+                <span>Acontece nas férias e feriados</span>
+              </label>
+            </li>
+          ))}
+          {rules.length === 0 && (
+            <li className="px-3 py-6 text-center text-sm text-[var(--dim)]">
+              Nenhum ensaio cadastrado. Toque em Adicionar ensaio para começar.
+            </li>
+          )}
+        </ul>
+      </div>
       {hasDuplicate && (
         <p className="mt-3 flex items-start gap-1 text-sm text-[var(--danger)]">
           <TriangleAlert size={16} aria-hidden className="mt-0.5 shrink-0" />
@@ -2205,42 +2461,12 @@ function RehearsalsEditor({
           confira a ordem de cada ensaio para não cair dois no mesmo dia.
         </p>
       )}
-      <button
-        type="button"
-        onClick={() => {
-          const last = rules[rules.length - 1];
-          const next: RehearsalRule =
-            last && last.occurrence >= 1 && last.occurrence < 5
-              ? {
-                  id: uid(),
-                  weekday: last.weekday,
-                  occurrence: last.occurrence + 1,
-                  place: "",
-                  startTime: last.startTime ?? "",
-                  endTime: last.endTime ?? "",
-                  duringBreaks: ruleHappensDuringBreaks(last),
-                }
-              : {
-                  id: uid(),
-                  weekday: last?.weekday ?? 2,
-                  occurrence: 1,
-                  place: "",
-                  startTime: last?.startTime ?? "",
-                  endTime: last?.endTime ?? "",
-                  duringBreaks: last ? ruleHappensDuringBreaks(last) : true,
-                };
-          onChange([...rules, next]);
-        }}
-        className="mt-3 flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border)] px-4 text-sm font-semibold"
-      >
-        <Plus size={16} aria-hidden />
-        Adicionar ensaio
-      </button>
       {singleWeekly && (
         <button
           type="button"
           onClick={() => {
             const weekday = singleWeekly.weekday;
+            selection.clear();
             onChange(
               [1, 2, 3, 4, 5].map((occurrence) => ({
                 id: uid(),
@@ -2253,7 +2479,7 @@ function RehearsalsEditor({
               })),
             );
           }}
-          className="mt-2 flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border)] px-4 text-sm font-semibold"
+          className="mt-3 flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border)] px-4 text-sm font-semibold"
         >
           <Music4 size={16} aria-hidden />
           Virar rodízio: {ordinalLabel(singleWeekly.weekday, 1)} a{" "}
@@ -2274,100 +2500,138 @@ function BreaksEditor({
   onChange: (breaks: BreakItem[]) => void;
   defaultStart: string;
 }) {
+  const selection = useGridSelection(breaks.map((b) => b.id));
+  const [newId, setNewId] = useState<string | null>(null);
+  useEffect(() => {
+    if (newId) {
+      document
+        .getElementById(`ferias-nome-${newId}`)
+        ?.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+  }, [newId]);
+
+  function addBreak() {
+    const start = addDays(parseDate(defaultStart), 28);
+    const item: BreakItem = {
+      id: uid(),
+      name: "",
+      start: toISODate(start),
+      end: toISODate(addDays(start, 13)),
+    };
+    setNewId(item.id);
+    onChange([...breaks, item]);
+  }
+
   return (
-    <div className="rounded-xl border border-[var(--border)] p-3">
-      <p className="flex items-center gap-2 font-medium">
-        <Palmtree size={18} aria-hidden />
-        Férias e pausas
-      </p>
-      <p className="mt-1 text-xs text-[var(--dim)]">Sem aulas nesses dias.</p>
-      <ul className="mt-3 space-y-3">
-        {breaks.map((b, i) => (
-          <li key={b.id} className="rounded-lg bg-[var(--bg)] p-3">
-            <div className="flex items-center gap-2">
-              <input
-                aria-label={`Nome das férias ${i + 1}`}
-                className={inputClass}
-                placeholder="Nome (ex.: Férias de julho)"
-                maxLength={80}
-                value={b.name}
-                onChange={(e) =>
-                  onChange(breaks.map((x) => (x.id === b.id ? { ...x, name: e.target.value } : x)))
-                }
-              />
-              <button
-                type="button"
-                aria-label={`Remover ${b.name || "férias"}`}
-                onClick={() => onChange(breaks.filter((x) => x.id !== b.id))}
-                className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--danger)]"
-              >
-                <Trash2 size={16} aria-hidden />
-              </button>
-            </div>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              <div>
-                <label htmlFor={`ferias-inicio-${b.id}`} className="mb-1 block text-xs text-[var(--dim)]">
-                  Começa
-                </label>
-                <input
-                  id={`ferias-inicio-${b.id}`}
-                  type="date"
-                  className={inputClass}
-                  value={b.start}
-                  onChange={(e) => {
-                    if (!e.target.value) return;
-                    onChange(
-                      breaks.map((x) => (x.id === b.id ? { ...x, start: e.target.value } : x)),
-                    );
-                  }}
-                />
-              </div>
-              <div>
-                <label htmlFor={`ferias-fim-${b.id}`} className="mb-1 block text-xs text-[var(--dim)]">
-                  Termina
-                </label>
-                <input
-                  id={`ferias-fim-${b.id}`}
-                  type="date"
-                  className={inputClass}
-                  value={b.end}
-                  onChange={(e) => {
-                    if (!e.target.value) return;
-                    onChange(
-                      breaks.map((x) => (x.id === b.id ? { ...x, end: e.target.value } : x)),
-                    );
-                  }}
-                />
-              </div>
-            </div>
-            {b.end < b.start && (
-              <p className="mt-2 flex items-center gap-1 text-sm text-[var(--danger)]">
-                <TriangleAlert size={16} aria-hidden />
-                A data final está antes da inicial.
-              </p>
-            )}
-          </li>
-        ))}
-      </ul>
-      <button
-        type="button"
-        onClick={() => {
-          const start = addDays(parseDate(defaultStart), 28);
-          onChange([
-            ...breaks,
-            {
-              id: uid(),
-              name: "",
-              start: toISODate(start),
-              end: toISODate(addDays(start, 13)),
-            },
-          ]);
+    <div>
+      <GridToolbar
+        addLabel="Adicionar férias/pausa"
+        onAdd={addBreak}
+        selectedCount={selection.selected.size}
+        onRemove={() => {
+          onChange(breaks.filter((b) => !selection.selected.has(b.id)));
+          selection.clear();
         }}
-        className="mt-3 flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border)] px-4 text-sm font-semibold"
-      >
-        <Plus size={16} aria-hidden />
-        Adicionar férias/pausa
-      </button>
+        hint={`${breaks.length} período${breaks.length === 1 ? "" : "s"} no grid — marque para remover`}
+      />
+      <div className="mt-3 overflow-hidden rounded-xl border border-[var(--border)]">
+        <div className="flex items-center gap-2 border-b border-[var(--border)] bg-[var(--accent-soft)] px-2 py-2 text-xs font-semibold sm:px-3">
+          <input
+            type="checkbox"
+            aria-label="Selecionar todas as férias e pausas"
+            className="h-5 w-5 shrink-0 accent-[var(--accent)]"
+            checked={breaks.length > 0 && selection.selected.size === breaks.length}
+            onChange={(e) => selection.toggleAll(e.target.checked)}
+          />
+          <span>Nome · Começa · Termina</span>
+        </div>
+        <ul className="divide-y divide-[var(--border)]">
+          {breaks.map((b, i) => (
+            <li
+              key={b.id}
+              className={`px-2 py-2 sm:px-3 ${
+                selection.selected.has(b.id)
+                  ? "bg-[var(--accent-soft)]"
+                  : i % 2 === 1
+                    ? "bg-[var(--bg)]"
+                    : ""
+              }`}
+            >
+              <div className="flex flex-wrap items-end gap-2">
+                <input
+                  type="checkbox"
+                  aria-label={`Selecionar ${b.name || `férias ${i + 1}`}`}
+                  className="mb-3 h-5 w-5 shrink-0 accent-[var(--accent)]"
+                  checked={selection.selected.has(b.id)}
+                  onChange={(e) => selection.toggle(b.id, e.target.checked)}
+                />
+                <div className="min-w-[170px] flex-1">
+                  <label htmlFor={`ferias-nome-${b.id}`} className={gridLabelClass}>
+                    Nome
+                  </label>
+                  <input
+                    id={`ferias-nome-${b.id}`}
+                    aria-label={`Nome das férias ${i + 1}`}
+                    className={gridInputClass}
+                    placeholder="Nome (ex.: Férias de julho)"
+                    autoFocus={b.id === newId}
+                    value={b.name}
+                    onChange={(e) =>
+                      onChange(breaks.map((x) => (x.id === b.id ? { ...x, name: e.target.value } : x)))
+                    }
+                  />
+                </div>
+                <div className="w-[calc(50%-4px)] sm:w-44">
+                  <label htmlFor={`ferias-inicio-${b.id}`} className={gridLabelClass}>
+                    Começa
+                  </label>
+                  <input
+                    id={`ferias-inicio-${b.id}`}
+                    type="date"
+                    className={gridInputClass}
+                    value={b.start}
+                    onChange={(e) => {
+                      if (!e.target.value) return;
+                      onChange(
+                        breaks.map((x) => (x.id === b.id ? { ...x, start: e.target.value } : x)),
+                      );
+                    }}
+                  />
+                </div>
+                <div className="w-[calc(50%-4px)] sm:w-44">
+                  <label htmlFor={`ferias-fim-${b.id}`} className={gridLabelClass}>
+                    Termina
+                  </label>
+                  <input
+                    id={`ferias-fim-${b.id}`}
+                    type="date"
+                    className={gridInputClass}
+                    value={b.end}
+                    onChange={(e) => {
+                      if (!e.target.value) return;
+                      onChange(
+                        breaks.map((x) => (x.id === b.id ? { ...x, end: e.target.value } : x)),
+                      );
+                    }}
+                  />
+                </div>
+              </div>
+              {b.end < b.start && (
+                <p className="mt-2 flex items-center gap-1 text-sm text-[var(--danger)]">
+                  <TriangleAlert size={16} aria-hidden />
+                  A data final está antes da inicial.
+                </p>
+              )}
+            </li>
+          ))}
+          {breaks.length === 0 && (
+            <li className="px-3 py-6 text-center text-sm text-[var(--dim)]">
+              Nenhuma férias/pausa cadastrada. Toque em Adicionar férias/pausa
+              para começar.
+            </li>
+          )}
+        </ul>
+      </div>
     </div>
   );
 }
@@ -2378,95 +2642,143 @@ function HolidaysEditor({
   defaultDate,
 }: {
   holidays: HolidayItem[];
-  onChange: (holidays: HolidayItem[], removedAuto?: HolidayItem) => void;
+  onChange: (holidays: HolidayItem[], removedAutos: HolidayItem[]) => void;
   defaultDate: string;
 }) {
   const holidays = [...unsorted].sort((a, b) =>
     a.date === b.date ? a.name.localeCompare(b.name) : a.date < b.date ? -1 : 1,
   );
+  const selection = useGridSelection(holidays.map((h) => h.id));
+  const [newId, setNewId] = useState<string | null>(null);
+  useEffect(() => {
+    if (newId) {
+      document
+        .getElementById(`feriado-nome-${newId}`)
+        ?.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+  }, [newId]);
+
+  const originLabel = (h: HolidayItem) =>
+    h.origin === "nacional"
+      ? "Nacional"
+      : h.origin === "estadual"
+        ? "Estadual"
+        : h.origin === "municipal"
+          ? "Municipal"
+          : "Manual";
+
+  function addHoliday() {
+    const item: HolidayItem = { id: uid(), name: "", date: defaultDate };
+    setNewId(item.id);
+    onChange([...holidays, item], []);
+  }
+
+  function editHoliday(h: HolidayItem, patch: Partial<HolidayItem>) {
+    // Editar um feriado automático vira manual e o automático original não
+    // volta na próxima busca.
+    onChange(
+      holidays.map((x) => (x.id === h.id ? { ...x, ...patch, origin: undefined } : x)),
+      h.origin ? [h] : [],
+    );
+  }
+
   return (
-    <div className="rounded-xl border border-[var(--border)] p-3">
-      <p className="flex items-center gap-2 font-medium">
-        <PartyPopper size={18} aria-hidden />
-        Feriados
-      </p>
-      <p className="mt-1 text-xs text-[var(--dim)]">
-        Automáticos pela cidade. Sem aula nesses dias — remova ou adicione se
-        precisar.
-      </p>
-      <ul className="mt-3 space-y-3">
-        {holidays.map((h, i) => (
-          <li key={h.id} className="rounded-lg bg-[var(--bg)] p-3">
-            <div className="flex items-center gap-2">
+    <div>
+      <GridToolbar
+        addLabel="Adicionar feriado"
+        onAdd={addHoliday}
+        selectedCount={selection.selected.size}
+        onRemove={() => {
+          const removed = holidays.filter((h) => selection.selected.has(h.id));
+          onChange(
+            holidays.filter((h) => !selection.selected.has(h.id)),
+            removed.filter((h) => h.origin),
+          );
+          selection.clear();
+        }}
+        hint={`${holidays.length} feriado${holidays.length === 1 ? "" : "s"} no grid — marque para remover`}
+      />
+      <div className="mt-3 overflow-hidden rounded-xl border border-[var(--border)]">
+        <div className="flex items-center gap-2 border-b border-[var(--border)] bg-[var(--accent-soft)] px-2 py-2 text-xs font-semibold sm:px-3">
+          <input
+            type="checkbox"
+            aria-label="Selecionar todos os feriados"
+            className="h-5 w-5 shrink-0 accent-[var(--accent)]"
+            checked={holidays.length > 0 && selection.selected.size === holidays.length}
+            onChange={(e) => selection.toggleAll(e.target.checked)}
+          />
+          <span className="w-[138px] shrink-0">Data</span>
+          <span className="min-w-0 flex-1">Nome do feriado</span>
+          <span className="hidden w-20 shrink-0 text-center sm:block">Tipo</span>
+        </div>
+        <ul className="divide-y divide-[var(--border)]">
+          {holidays.map((h, i) => (
+            <li
+              key={h.id}
+              className={`flex items-center gap-2 px-2 py-1.5 sm:px-3 ${
+                selection.selected.has(h.id)
+                  ? "bg-[var(--accent-soft)]"
+                  : i % 2 === 1
+                    ? "bg-[var(--bg)]"
+                    : ""
+              }`}
+            >
               <input
-                aria-label={`Nome do feriado ${i + 1}`}
-                className={inputClass}
-                placeholder="Nome (ex.: Corpus Christi)"
-                maxLength={80}
-                value={h.name}
-                onChange={(e) =>
-                  onChange(
-                    holidays.map((x) =>
-                      x.id === h.id ? { ...x, name: e.target.value, origin: undefined } : x,
-                    ),
-                  )
-                }
+                type="checkbox"
+                aria-label={`Selecionar feriado ${h.name || fmtBR(h.date)}`}
+                className="h-5 w-5 shrink-0 accent-[var(--accent)]"
+                checked={selection.selected.has(h.id)}
+                onChange={(e) => selection.toggle(h.id, e.target.checked)}
               />
-              <button
-                type="button"
-                aria-label={`Remover feriado ${h.name || i + 1}`}
-                onClick={() =>
-                  onChange(
-                    holidays.filter((x) => x.id !== h.id),
-                    h.origin ? h : undefined,
-                  )
-                }
-                className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--danger)]"
-              >
-                <Trash2 size={16} aria-hidden />
-              </button>
-            </div>
-            {h.origin && (
-              <p className="mt-1 text-xs text-[var(--dim)]">
-                Feriado {h.origin} (automático)
-              </p>
-            )}
-            <div className="mt-2">
-              <label htmlFor={`feriado-data-${h.id}`} className="mb-1 block text-xs text-[var(--dim)]">
-                Data
-              </label>
               <input
                 id={`feriado-data-${h.id}`}
                 type="date"
-                className={inputClass}
+                aria-label={`Data do feriado ${h.name || i + 1}`}
+                className="min-h-11 w-[138px] shrink-0 rounded-md border border-[var(--border)] bg-[var(--surface)] px-1.5 py-2 text-base text-[var(--text)] outline-none focus:border-[var(--accent)]"
                 value={h.date}
                 onChange={(e) => {
                   if (!e.target.value) return;
-                  onChange(
-                    holidays.map((x) =>
-                      x.id === h.id ? { ...x, date: e.target.value, origin: undefined } : x,
-                    ),
-                  );
+                  editHoliday(h, { date: e.target.value });
                 }}
               />
-            </div>
-          </li>
-        ))}
-      </ul>
-      <button
-        type="button"
-        onClick={() =>
-          onChange([...holidays, { id: uid(), name: "", date: defaultDate }])
-        }
-        className="mt-3 flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border)] px-4 text-sm font-semibold"
-      >
-        <Plus size={16} aria-hidden />
-        Adicionar feriado
-      </button>
-      <p className="mt-3 flex items-start gap-1 text-xs text-[var(--dim)]">
-        <Pencil size={14} aria-hidden className="mt-0.5 shrink-0" />
-        Precisou mudar uma aula específica? Use “Ajustar data desta aula” na
-        lista — as seguintes são empurradas a partir dela.
+              <div className="min-w-0 flex-1">
+                <input
+                  id={`feriado-nome-${h.id}`}
+                  aria-label={`Nome do feriado ${i + 1}`}
+                  className={gridInputClass}
+                  placeholder="Nome (ex.: Corpus Christi)"
+                  autoFocus={h.id === newId}
+                  value={h.name}
+                  onChange={(e) => editHoliday(h, { name: e.target.value })}
+                />
+                <p className="mt-0.5 text-[11px] text-[var(--dim)] sm:hidden">
+                  {originLabel(h)}
+                  {h.origin ? " (automático)" : ""}
+                </p>
+              </div>
+              <span
+                className={`hidden w-20 shrink-0 rounded-full px-2 py-0.5 text-center text-[11px] font-semibold sm:block ${
+                  h.origin
+                    ? "bg-[var(--accent-soft)] text-[var(--accent)]"
+                    : "border border-[var(--border)] text-[var(--dim)]"
+                }`}
+                title={h.origin ? `Feriado ${h.origin} (automático)` : "Feriado manual"}
+              >
+                {originLabel(h)}
+              </span>
+            </li>
+          ))}
+          {holidays.length === 0 && (
+            <li className="px-3 py-6 text-center text-sm text-[var(--dim)]">
+              Nenhum feriado cadastrado. Preencha cidade e UF para trazer os
+              automáticos, ou toque em Adicionar feriado.
+            </li>
+          )}
+        </ul>
+      </div>
+      <p className="mt-3 text-xs text-[var(--dim)]">
+        Feriado automático removido não volta na próxima busca. Editar data ou
+        nome de um automático o transforma em manual.
       </p>
     </div>
   );
