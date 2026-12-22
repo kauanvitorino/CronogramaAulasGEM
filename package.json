@@ -1,0 +1,21 @@
+{
+  "name": "cronograma-gem",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun run build:css && bun build src/main.tsx --minify --target=browser --outfile=docs/app.js && cp index.html docs/index.html",
+    "build:css": "tailwindcss -i src/theme.css -o docs/app.css --minify",
+    "dev": "bun run build && bunx serve docs"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.100.10",
+    "lucide-react": "^0.544.0",
+    "react": "^19.2.5",
+    "react-dom": "^19.2.5"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.1.13",
+    "tailwindcss": "^4.1.13",
+    "typescript": "^5.6.3"
+  }
+}
